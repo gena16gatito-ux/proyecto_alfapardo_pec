@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Leopardo de las Letras</title>
+
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(#7ed6ff, #dff9fb);
+    }
+
+    canvas {
+      display: block;
+      margin: auto;
+      background: linear-gradient(#70a1ff, #c7ecee);
+      border: 5px solid #2f3542;
+    }
+
+    #info {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255,255,255,0.9);
+      padding: 10px 20px;
+      border-radius: 15px;
+      font-size: 20px;
+      font-weight: bold;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+
+<div id="info">
+  Palabra: <span id="word">_ _ _ _ _</span>
+</div>
+
+<canvas id="game" width="1000" height="500"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const gravity = 0.7;
+let imageLoaded = false;
+
+const player = {
+  x: 100,
+  y: 300,
+  width: 70,
+  height: 90,
+  velX: 0,
+  velY: 0,
+  speed: 5,
+  jump: -14,
+  grounded: false
+};
+
+const keys = {};
+
+const platforms = [
+  {x:0,y:450,width:1000,height:50},
+  {x:200,y:350,width:150,height:20},
+  {x:450,y:280,width:180,height:20},
+  {x:700,y:200,width:160,height:20}
+];
+
+const letters = [
+  {x:240,y:310,char:'L',collected:false},
+  {x:500,y:240,char:'E',collected:false},
+  {x:760,y:160,char:'T',collected:false},
+  {x:850,y:410,char:'R',collected:false},
+  {x:930,y:410,char:'A',collected:false}
+];
+
+let collectedWord = [];
+
+const leopardImg = new Image();
+
+// Imagen cargada correctamente
+leopardImg.onload = function () {
+  imageLoaded = true;
+  console.log("Imagen cargada correctamente");
+  gameLoop();
+};
+
+// Si la imagen falla
+leopardImg.onerror = function () {
+  console.error("No se pudo cargar la imagen OIP.webp");
+  alert("La imagen del leopardo no se encontró. Asegúrate de poner OIP.webp en la misma carpeta del HTML.");
+};
+
+leopardImg.src = 'OIP.webp';
+
+function drawLeopard(x, y) {
+  if (imageLoaded) {
+    ctx.drawImage(leopardImg, x, y, player.width, player.height);
+  } else {
+    // personaje temporal mientras carga
+    ctx.fillStyle = 'orange';
+    ctx.fillRect(x, y, player.width, player.height);
+  }
+}
+
+function update() {
+
+  // Movimiento horizontal
+  if(keys['ArrowRight'] || keys['d']) {
+    player.velX = player.speed;
+  } else if(keys['ArrowLeft'] || keys['a']) {
+    player.velX = -player.speed;
+  } else {
+    player.velX = 0;
+  }
+
+  // Aplicar gravedad
+  player.velY += gravity;
+
+  // Actualizar posición
+  player.x += player.velX;
+  player.y += player.velY;
+
+  player.grounded = false;
+
+  // Colisiones con plataformas
+  platforms.forEach(p => {
+    if(
+      player.x < p.x + p.width &&
+      player.x + player.width > p.x &&
+      player.y < p.y + p.height &&
+      player.y + player.height > p.y
+    ) {
+      if(player.velY >= 0) {
+        player.y = p.y - player.height;
+        player.velY = 0;
+        player.grounded = true;
+      }
+    }
+  });
+
+  // Recoger letras
+  letters.forEach(letter => {
+    if(
+      !letter.collected &&
+      player.x < letter.x + 30 &&
+      player.x + player.width > letter.x &&
+      player.y < letter.y + 30 &&
+      player.y + player.height > letter.y
+    ) {
+      letter.collected = true;
+      collectedWord.push(letter.char);
+
+      document.getElementById('word').textContent = collectedWord.join(' ');
+    }
+  });
+
+  // Ganar juego
+  if(collectedWord.length === letters.length) {
+    setTimeout(() => {
+      alert('¡Ganaste! Formaste la palabra LETRA');
+      location.reload();
+    }, 200);
+  }
+
+  // Límites del mapa
+  if(player.x < 0) {
+    player.x = 0;
+  }
+
+  if(player.x + player.width > canvas.width) {
+    player.x = canvas.width - player.width;
+  }
+
+  // Reiniciar si cae
+  if(player.y > canvas.height) {
+    player.x = 100;
+    player.y = 300;
+    player.velY = 0;
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Fondo decorativo
+  ctx.fillStyle = '#87ceeb';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Plataformas
+  ctx.fillStyle = '#2ed573';
+  platforms.forEach(p => {
+    ctx.fillRect(p.x, p.y, p.width, p.height);
+  });
+
+  // Letras
+  letters.forEach(letter => {
+    if(!letter.collected) {
+      ctx.fillStyle = '#ff4757';
+      ctx.beginPath();
+      ctx.arc(letter.x, letter.y, 20, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fff';
+      ctx.font = '20px Arial';
+      ctx.fillText(letter.char, letter.x - 7, letter.y + 7);
+    }
+  });
+
+  // Dibujar jugador
+  drawLeopard(player.x, player.y);
+}
+
+function gameLoop() {
+  update();
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+// Controles
+window.addEventListener('keydown', e => {
+  keys[e.key] = true;
+
+  if((e.key === 'ArrowUp' || e.key === ' ' || e.key === 'w') && player.grounded) {
+    player.velY = player.jump;
+  }
+});
+
+window.addEventListener('keyup', e => {
+  keys[e.key] = false;
+});
+</script>
+
+</body>
+</html>
